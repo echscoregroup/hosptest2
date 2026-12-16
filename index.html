@@ -11,7 +11,7 @@ button,select,input{font-size:14px;padding:6px;margin:3px 1px;border:2px solid #
 @media(max-width:700px){#map{height:55vh;min-height:300px}}</style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
 <header><h1>Ex-Servicemen Contributory Health Scheme (ECHS)</h1><small id="ttl">Empanelled hospitals</small><br><small><b>Positions approximate. Confirm the address before you travel.</b></small><br>
 <span id="pick" style="display:none">Choose rc_blr Excel, pc_blr Excel AND areas_blr.csv together (hold Ctrl): <input type="file" id="f" multiple></span><br>
-<select id="rc"></select><button id="mh">Hospitals</button><button id="mp">Polyclinics</button><br><select id="pl"></select><select id="fr"></select><select id="to"></select><select id="cat"></select><button id="more"></button><button id="me">My location</button><button onclick="document.getElementById('nh').scrollIntoView({behavior:'smooth'})">See list &#8595;</button><button id="v">Show street map</button><br><small id="msg"></small></header>
+<select id="rc"></select><button id="mh">Hospitals</button><button id="mp">Polyclinics</button><br><select id="pl"></select><select id="fr"></select><select id="to"></select><select id="cat"></select><input id="q" placeholder="Search name or area" size="15"><button id="more"></button><button id="me">My location</button><button onclick="document.getElementById('nh').scrollIntoView({behavior:'smooth'})">See list &#8595;</button><button id="v">Show street map</button><br><small id="msg"></small></header>
 <p id="rep" style="background:#e8b93c;margin:0;padding:6px"></p>
 <div id="cp"></div><div id="map" style="display:none"></div>
 <div style="padding:10px"><b id="nh"></b><ol id="list"></ol></div><p style="padding:0 10px;color:#666"><small id="ver"></small></p>
@@ -38,7 +38,7 @@ function prepare(rows,areas){
   h.n=h.full.split(/\(| - /)[0].trim();if(h.n.length>30)h.n=h.n.slice(0,29)+'\u2026';
   const t=norm(h.full+' '+h.a),m=A.find(x=>x.p==h.place&&x.k&&t.includes(norm(x.k)))||A.find(x=>x.p==h.place&&!x.k);
   h.lat=m?m.lat:null;h.lon=m?m.lon:null;h.q=m&&m.k?1:0});
- const centre={};A.forEach(x=>{if(!x.k||!centre[x.p])centre[x.p]=[x.lat,x.lon]});
+ const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
  return {H,centre}}
 //P-END
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -47,10 +47,10 @@ $('cat').innerHTML='<option value="">All categories</option>'+Object.entries(C).
 const km=h=>home.distanceTo([h.lat,h.lon])/1000;
 const ang=h=>Math.atan2((h.lon-home.lng)*Math.cos(home.lat*Math.PI/180),h.lat-home.lat);
 const dir=h=>['N','NE','E','SE','S','SW','W','NW'][(Math.round(ang(h)/(Math.PI/4))+8)%8];
-const match=()=>mode=='P'?P:H.filter(h=>(!$('pl').value||h.place==$('pl').value)&&(!$('cat').value||h.c==$('cat').value));
+const match=()=>mode=='P'?P:H.filter(h=>(!$('pl').value||h.place==$('pl').value)&&(!$('cat').value||h.c==$('cat').value)&&(!$('q').value||(h.full+' '+h.a).toUpperCase().includes($('q').value.toUpperCase())));
 const near=()=>{if(mode=='P'&&$('to').value!=='')return [P[$('to').value]].filter(h=>h.lat);
  const a=match().filter(h=>h.lat&&!(mode=='P'&&h===P[$('fr').value])).sort((x,y)=>km(x)-km(y));
- return all||(mode=='H'&&$('pl').value)?a:a.slice(0,mode=='P'?5:15)};
+ return all||(mode=='H'&&($('pl').value||$('q').value))?a:a.slice(0,mode=='P'?5:15)};
 const size=h=>({w:Math.max(66,h.n.length*6+10),ht:30});
 const html=h=>`<b>${esc(h.n)}</b><br>about ${km(h).toFixed(1)} km ${dir(h)}`;
 const info=h=>`<b>${esc(h.full)}</b><br>${C[h.c][0]}<br>${esc(h.a)}`;
@@ -63,7 +63,7 @@ function nudge(B,W,T){
 }
 function compass(){
  const el=$('cp');el.style.height=all?Math.max(1100,near().length*34)+'px':'80vh';el.innerHTML='';
- const W=el.clientWidth,T=el.clientHeight,cx=W/2,cy=T/2,a=near().slice(0,CAP);if(!a.length)return;
+ const W=el.clientWidth,T=el.clientHeight,cx=W/2,cy=T/2,a=near().slice(0,all?30:15);if(!a.length)return;
  const max=Math.max(...a.map(km)),R=Math.min(W,T)/2-25,r=d=>Math.sqrt(d/max)*R;
  const B=a.map(h=>{const px=cx+r(km(h))*Math.sin(ang(h)),py=cy-r(km(h))*Math.cos(ang(h));return{h,px,py,x:px,y:py,...size(h)}});
  nudge([{x:cx,y:cy+8,w:Math.max(50,ref.length*8+12),ht:46,fix:1},...B],W,T);
@@ -91,12 +91,12 @@ function show(){
  const isP=mode=='P',p=$('pl').value,c=centre[p],from=isP?P[$('fr').value]:null,to=isP?P[$('to').value]:null;
  if(from&&from.lat){home=L.latLng(from.lat,from.lon);ref=from.n}else if(mine){home=mine;ref='Your location'}else if(!isP&&p&&c){home=L.latLng(c);ref=p+' centre'}else{home=L.latLng(DEF);ref=defRef}
  line=to&&to.lat?[home,[to.lat,to.lon]]:null;
- for(const [id,on] of [['pl',!isP],['cat',!isP],['fr',isP],['to',isP]])$(id).style.display=on?'':'none';
+ for(const [id,on] of [['pl',!isP],['cat',!isP],['q',!isP],['fr',isP],['to',isP]])$(id).style.display=on?'':'none';
  $('mh').style.background=isP?'#fff':'#e8b93c';$('mp').style.background=isP?'#e8b93c':'#fff';
  $('msg').innerHTML=line?`<b style="font-size:16px">${esc(ref)} to ${esc(to.n)}: about ${km(to).toFixed(1)} km ${dir(to)}, straight line. Road distance is longer.</b>`:'Distance and direction are from: '+esc(ref);
  $('more').style.display=(!isP&&p)||to?'none':'';$('more').textContent=all?'Nearest only':'Show all';$('v').textContent=isMap?'Show compass view':'Show street map';
  $('cp').style.display=isMap?'none':'';$('map').style.display=isMap?'':'none';
- const a=near(),d=a.slice(0,CAP);$('cp').style.height=d.length>20?Math.max(900,d.length*34)+'px':'80vh';if(a.length>CAP)$('msg').innerHTML+='<br>The map shows the nearest '+CAP+'. The full list is below.';
+ const a=near(),d=a.slice(0,isMap?CAP:(all?30:15));$('cp').style.height=d.length>20?Math.max(900,d.length*34)+'px':'80vh';if(a.length>d.length)$('msg').innerHTML+='<br>The map shows the nearest '+d.length+'. The full list is below.';
  if(isMap){
   if(!map){map=L.map('map',{zoomSnap:.25}).setView(home,11);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri and its data providers'}).addTo(map);layer=L.layerGroup().addTo(map);map.on('zoomend',pins)}
   map.invalidateSize();map.fitBounds([[home.lat,home.lng],...d.map(h=>[h.lat,h.lon])],{padding:[40,40],maxZoom:14,animate:false});pins();
@@ -124,12 +124,14 @@ const rowsOf=buf=>{const wb=XLSX.read(buf,{type:'array'});return XLSX.utils.shee
 function start(x,y,ar,upd,def){const areas=rowsOf(ar);({H,centre}=prepare(rowsOf(x),areas));P=y?polys(rowsOf(y),areas):[];if(def&&def[0]){DEF=[+def[0],+def[1]];defRef=def[2]||'Centre'}else{DEF=[12.976,77.603];defRef='MG Road'}$('mp').style.display=P.length?'':'none';mode='H';all=false;
  const grps=[...new Set(P.map(h=>h.grp))],o=(h,i)=>`<option value="${i}">${esc(h.n)}</option>`,opt=grps.length>1?grps.map(g=>`<optgroup label="${esc(g)}">`+P.map((h,i)=>h.grp==g?o(h,i):'').join('')+'</optgroup>').join(''):P.map(o).join('');$('fr').innerHTML='<option value="">From: near me</option>'+opt;$('to').innerHTML='<option value="">To: (none)</option>'+opt;
  const places=[...new Set(H.map(h=>h.place))].sort();
- $('pl').innerHTML='<option value="">Near me (all places)</option>'+places.map(p=>`<option>${esc(p)}</option>`).join('');
+ const ST={};areas.forEach(r=>{if(clean(r[0])=='STATE')ST[clean(r[1]).toUpperCase()]=clean(r[2])});
+ const sts=[...new Set(Object.values(ST))],op=p=>`<option>${esc(p)}</option>`;
+ $('pl').innerHTML='<option value="">Near me (all places)</option>'+sts.map(g=>`<optgroup label="${esc(g)}">${places.filter(p=>ST[p]==g).map(op).join('')}</optgroup>`).join('')+places.filter(p=>!ST[p]).map(op).join('');
  const un=H.filter(h=>!h.lat);
  $('rep').textContent=`Check: ${H.length} hospitals read, ${H.length-un.length} placed (${H.filter(h=>h.q).length} by area, the rest by town centre), ${un.length} not placed, ${places.length} places. ${P.length} polyclinics, ${P.filter(h=>h.lat).length} placed. ${upd?'List updated on '+upd:'Test mode'}`;
  if(upd){$('ttl').textContent+=', list updated on '+upd;if(location.pathname.includes('/hospmap'))$('rep').style.display='none'}
  show()}
-$('pl').onchange=$('cat').onchange=$('fr').onchange=$('to').onchange=show;$('mh').onclick=()=>{mode='H';all=false;show()};$('mp').onclick=()=>{mode='P';all=false;show()};$('more').onclick=()=>{all=!all;show()};$('v').onclick=()=>{isMap=!isMap;show()};onresize=()=>H.length&&show();
+$('q').oninput=show;$('pl').onchange=$('cat').onchange=$('fr').onchange=$('to').onchange=show;$('mh').onclick=()=>{mode='H';all=false;show()};$('mp').onclick=()=>{mode='P';all=false;show()};$('more').onclick=()=>{all=!all;show()};$('v').onclick=()=>{isMap=!isMap;show()};onresize=()=>H.length&&show();
 $('me').onclick=()=>navigator.geolocation.getCurrentPosition(q=>{mine=L.latLng(q.coords.latitude,q.coords.longitude);show()},()=>$('msg').textContent='Location not allowed. Choose a place instead.');
 const get=async f=>{const r=await fetch(f+'?t='+Date.now());if(!r.ok)throw Error(f);return r.arrayBuffer()};
 if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.display='';$('f').onchange=async e=>{const F=[...e.target.files],x=F.find(f=>/^(?!pc).*\.xlsx?$/i.test(f.name)),y=F.find(f=>/^pc.*\.xlsx?$/i.test(f.name)),a=F.find(f=>/\.csv$/i.test(f.name));

@@ -39,7 +39,7 @@ function prepare(rows,areas){
   h.n=h.full.split(/\(| - /)[0].trim();if(h.n.length>30)h.n=h.n.slice(0,29)+'\u2026';
   const t=norm(h.full+' '+h.a),m=A.find(x=>x.p==h.place&&x.k&&t.includes(norm(x.k)))||A.find(x=>x.p==h.place&&!x.k);
   h.lat=m?m.lat:null;h.lon=m?m.lon:null;h.q=m&&m.k?1:0});
- const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
+ const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){if(cnt[p]<3){delete centre[p];continue}centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
  return {H,centre}}
 //P-END
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -102,7 +102,7 @@ function show(){
   if(!map){map=L.map('map',{zoomSnap:.25}).setView(home,11);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri and its data providers'}).addTo(map);layer=L.layerGroup().addTo(map);map.on('zoomend',pins)}
   map.invalidateSize();map.fitBounds([[home.lat,home.lng],...d.map(h=>[h.lat,h.lon])],{padding:[40,40],maxZoom:14,animate:false});pins();
  }else compass();
- if(!isP){const l=a.concat(match().filter(h=>!h.lat));$('nh').textContent=l.length+' hospitals';$('list').innerHTML=l.map(hosp).join('');return}
+ if(!isP){const l=a.concat(match().filter(h=>!h.lat));$('nh').textContent=l.length+' hospitals';$('list').innerHTML=l.length?l.map(hosp).join(''):'<li>No hospital matches. Clear the category or the search box.</li>';return}
  const l=to?[from,to].filter(Boolean):(from?[from]:[]).concat(a,P.filter(h=>!h.lat));
  $('nh').textContent='Polyclinics';let t=l.map(pcl).join('');
  if(from&&!to&&from.lat)t+='<p><b>Empanelled hospitals nearest to '+esc(from.n)+'</b> (nearness only, not a referral choice)</p>'+H.filter(h=>h.lat).sort((x,y)=>km(x)-km(y)).slice(0,5).map(hosp).join('');
@@ -132,14 +132,14 @@ function start(x,y,ar,upd,def){const areas=rowsOf(ar);({H,centre}=prepare(rowsOf
  $('rep').textContent=`Check: ${H.length} hospitals read, ${H.length-un.length} placed (${H.filter(h=>h.q).length} by area, the rest by town centre), ${un.length} not placed, ${places.length} places. ${P.length} polyclinics, ${P.filter(h=>h.lat).length} placed. ${upd?'List updated on '+upd:'Test mode'}`;
  if(upd){$('ttl').textContent+=', list updated on '+upd;if(location.pathname.includes('/hospmap'))$('rep').style.display='none'}
  show()}
-$('q').oninput=show;$('pl').onchange=$('cat').onchange=$('fr').onchange=$('to').onchange=show;$('mh').onclick=()=>{mode='H';all=false;show()};$('mp').onclick=()=>{mode='P';all=false;show()};$('more').onclick=()=>{all=!all;show()};$('v').onclick=()=>{isMap=!isMap;show()};onresize=()=>H.length&&show();
+$('q').oninput=show;$('pl').onchange=()=>{$('cat').value='';$('q').value='';show()};$('cat').onchange=$('fr').onchange=$('to').onchange=show;$('mh').onclick=()=>{mode='H';all=false;show()};$('mp').onclick=()=>{mode='P';all=false;show()};$('more').onclick=()=>{all=!all;show()};$('v').onclick=()=>{isMap=!isMap;show()};onresize=()=>H.length&&show();
 $('me').onclick=()=>navigator.geolocation.getCurrentPosition(q=>{mine=L.latLng(q.coords.latitude,q.coords.longitude);show()},()=>$('msg').textContent='Location not allowed. Choose a place instead.');
 const get=async f=>{const r=await fetch(f+'?t='+Date.now());if(!r.ok)throw Error(f);return r.arrayBuffer()};
 if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.display='';$('f').onchange=async e=>{const F=[...e.target.files],x=F.find(f=>/^(?!pc).*\.xlsx?$/i.test(f.name)),y=F.find(f=>/^pc.*\.xlsx?$/i.test(f.name)),a=F.find(f=>/\.csv$/i.test(f.name));
  if(!x||!a){$('rep').textContent='Please choose all three files together.';return}start(await x.arrayBuffer(),y?await y.arrayBuffer():null,await a.arrayBuffer())}}
 else(async()=>{try{const cs=rowsOf(await get('centres.csv')).slice(1).filter(r=>r[0]);
  $('rc').innerHTML=cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
- const go=async()=>{const c=cs[$('rc').value];$('ttl').textContent='Empanelled hospitals, Regional Centre '+c[1];mine=null;$('pl').value='';
+ const go=async()=>{const c=cs[$('rc').value];$('ttl').textContent='Empanelled hospitals, Regional Centre '+c[1];mine=null;$('pl').value='';$('cat').value='';$('q').value='';
   start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v2.0 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
  $('rc').onchange=go;await go()}catch(e){$('rep').textContent='Could not load file: '+e.message}})();
 </script></body></html>

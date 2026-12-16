@@ -30,10 +30,11 @@ function parse(rows){const out=[];let place='',h=null,on=false;
  return out}
 const cat=n=>/DENT/.test(n)?'DN':/EYE|NETH|NETRA|OPH|RETINA/.test(n)?'EY':/PATH|DIAGNOS|SCAN|THYROCARE/.test(n)?'LB':/AYUR/.test(n)?'AY':'MS';
 const norm=t=>' '+t.toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()+' ';
+const cleanCt=(a,LP)=>{const o=[];a.join(' / ').split(/[\/;,\n]+|\s{2,}/).forEach(t=>{t=t.trim();if(!t)return;if(t.includes('@')){o.push(t.replace(/\s*Copy$/i,''));return}let d=t.replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);else if(d.length==11&&d[0]=='0')d=d.slice(1);if(/^[6-9]\d{9}$/.test(d)&&!LP.some(p=>d.startsWith(p))&&!/^0\d+-/.test(t))o.push(d)});return [...new Set(o)]};
 function prepare(rows,areas){
  MERGE={BANGALORE:'BENGALURU',KALABURGI:'KALABURAGI'};EX=areas.filter(r=>clean(r[0])=='EXCLUDE').map(r=>clean(r[1]).toUpperCase());areas.forEach(r=>{if(clean(r[0])=='MERGE')MERGE[clean(r[1]).toUpperCase()]=clean(r[2]).toUpperCase()});
  const A=areas.slice(1).filter(r=>r[2]&&r[3]).map(r=>({p:clean(r[0]).toUpperCase(),k:clean(r[1]),lat:+r[2],lon:+r[3]}));
- const H=parse(rows).filter(h=>!EX.includes(h.place));
+ const H=parse(rows).filter(h=>!EX.includes(h.place));const LP=areas.filter(r=>clean(r[0])=='LANDLINE').map(r=>clean(r[1]));H.forEach(h=>{h.ct=cleanCt(h.ct,LP);h.fac=''});
  H.forEach(h=>{h.a=h.ad.join(', ');h.c=cat(h.full.toUpperCase());
   h.n=h.full.split(/\(| - /)[0].trim();if(h.n.length>30)h.n=h.n.slice(0,29)+'\u2026';
   const t=norm(h.full+' '+h.a),m=A.find(x=>x.p==h.place&&x.k&&t.includes(norm(x.k)))||A.find(x=>x.p==h.place&&!x.k);

@@ -39,7 +39,7 @@ function prepare(rows,areas){
   h.n=h.full.split(/\(| - /)[0].trim();if(h.n.length>30)h.n=h.n.slice(0,29)+'\u2026';
   const t=norm(h.full+' '+h.a),m=A.find(x=>x.p==h.place&&x.k&&t.includes(norm(x.k)))||A.find(x=>x.p==h.place&&!x.k);
   h.lat=m?m.lat:null;h.lon=m?m.lon:null;h.q=m&&m.k?1:0});
- const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){if(cnt[p]<3){delete centre[p];continue}centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
+ const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){const ps=H.filter(h=>h.place==p&&h.lat),sp=Math.max(...ps.map(h=>h.lat))-Math.min(...ps.map(h=>h.lat))+Math.max(...ps.map(h=>h.lon))-Math.min(...ps.map(h=>h.lon));if(cnt[p]<3||sp<0.01){delete centre[p];continue}centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
  return {H,centre}}
 //P-END
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -95,7 +95,7 @@ function show(){
  for(const [id,on] of [['pl',!isP],['cat',!isP],['q',!isP],['fr',isP],['to',isP]])$(id).style.display=on?'':'none';
  $('mh').style.background=isP?'#fff':'#e8b93c';$('mp').style.background=isP?'#e8b93c':'#fff';
  $('msg').innerHTML=line?`<b style="font-size:16px">${esc(ref)} to ${esc(to.n)}: about ${km(to).toFixed(1)} km ${dir(to)}, straight line. Road distance is longer.</b>`:'Distance and direction are from: '+esc(ref);
- $('more').style.display=(!isP&&p)||to?'none':'';$('more').textContent=all?'Nearest only':'Show all';$('v').textContent=isMap?'Show compass view':'Show street map';
+ if(!isP&&p){const m=H.filter(h=>h.place==p&&h.lat);if(m.length>1&&new Set(m.map(h=>h.lat+','+h.lon)).size==1)$('msg').innerHTML+='<br><b>Exact positions are not known for these hospitals, so they are shown together. Please read the addresses in the list.</b>'}$('more').style.display=(!isP&&p)||to?'none':'';$('more').textContent=all?'Nearest only':'Show all';$('v').textContent=isMap?'Show compass view':'Show street map';
  $('cp').style.display=isMap?'none':'';$('map').style.display=isMap?'':'none';
  const a=near(),d=a.slice(0,isMap?CAP:(all?30:15));$('cp').style.height=d.length>20?Math.max(900,d.length*34)+'px':'80vh';if(a.length>d.length)$('msg').innerHTML+='<br>The map shows the nearest '+d.length+'. The full list is below.';
  if(isMap){

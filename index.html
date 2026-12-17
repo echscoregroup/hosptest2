@@ -127,7 +127,7 @@ function start(x,y,ar,upd,def){const areas=rowsOf(ar);({H,centre}=prepare(rowsOf
  const places=[...new Set(H.map(h=>h.place))].sort();
  const ST={};areas.forEach(r=>{if(clean(r[0])=='STATE')ST[clean(r[1]).toUpperCase()]=clean(r[2])});
  const sts=[...new Set(Object.values(ST))],op=p=>`<option>${esc(p)}</option>`;
- $('pl').innerHTML='<option value="">Near me (all places)</option>'+sts.map(g=>`<optgroup label="${esc(g)}">${places.filter(p=>ST[p]==g).map(op).join('')}</optgroup>`).join('')+places.filter(p=>!ST[p]).map(op).join('');
+ $('pl').innerHTML='<option value="">Choose a town (nearest first)</option>'+sts.map(g=>`<optgroup label="${esc(g)}">${places.filter(p=>ST[p]==g).map(op).join('')}</optgroup>`).join('')+places.filter(p=>!ST[p]).map(op).join('');
  const un=H.filter(h=>!h.lat);
  $('rep').textContent=`Check: ${H.length} hospitals read, ${H.length-un.length} placed (${H.filter(h=>h.q).length} by area, the rest by town centre), ${un.length} not placed, ${places.length} places. ${P.length} polyclinics, ${P.filter(h=>h.lat).length} placed. ${upd?'List updated on '+upd:'Test mode'}`;
  if(upd){$('ttl').textContent+=', list updated on '+upd;if(location.pathname.includes('/hospmap'))$('rep').style.display='none'}

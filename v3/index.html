@@ -112,8 +112,8 @@ function pins(){layer.clearLayers();const a=window.__a||[],nb=NB();
 function show(){
  const t=$('pl').value,isP=mode=='P',noun=isP?'polyclinics':'hospitals';
  $('mh').style.background=isP?'#fff':'#e8b93c';$('mp').style.background=isP?'#e8b93c':'#fff';
- $('cat').style.display=isP?'none':'';$('loc').style.display=t&&!useLoc?'':'none';$('back').style.display=useLoc?'':'none';$('v').style.display=t?'':'none';
- if(!t){$('cp').style.display='';$('map').style.display='none';$('cp').innerHTML='<p style="padding:30px;font-size:18px"><b>Choose a town to see the '+noun+'.</b></p>';$('msg').textContent='';$('nh').textContent='';$('list').innerHTML='';return}
+ $('mh').style.display=H.length?'':'none';$('mp').style.display=P.length?'':'none';$('pl').disabled=!H.length;$('cat').style.display=isP||!H.length?'none':'';$('loc').style.display=t&&!useLoc?'':'none';$('back').style.display=useLoc?'':'none';$('v').style.display=t?'':'none';
+ if(!t){$('cp').style.display='';$('map').style.display='none';$('cp').innerHTML='<p style="padding:30px;font-size:18px"><b>'+(H.length?'Step 2: Choose a town to see the '+noun+'.':'Step 1: Choose a Regional Centre.')+'</b></p>';$('msg').textContent='';$('nh').textContent='';$('list').innerHTML='';return}
  const c=townCentre(t);if(useLoc&&mine){home=mine;ref='Your location'}else{home=c;ref=t+' centre'}
  const all=(isP?P:H).filter(h=>(h.place||h.town)==t&&(isP||!$('cat').value||h.c==$('cat').value));
  const a=all.filter(h=>h.lat).sort((x,y)=>km(x)-km(y)),u=all.filter(h=>!h.lat);window.__a=a;
@@ -141,8 +141,8 @@ const get=async f=>{const r=await fetch(f+'?t='+Date.now());if(!r.ok)throw Error
 if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.display='';$('f').onchange=async e=>{const F=[...e.target.files],x=F.find(f=>/^(?!pc).*\.xlsx?$/i.test(f.name)),y=F.find(f=>/^pc.*\.xlsx?$/i.test(f.name)),a=F.find(f=>/\.csv$/i.test(f.name));
  if(!x||!a){$('rep').textContent='Please choose all files together.';return}start(await x.arrayBuffer(),y?await y.arrayBuffer():null,await a.arrayBuffer())}}
 else(async()=>{try{const cs=rowsOf(await get('centres.csv')).slice(1).filter(r=>r[0]);
- $('rc').innerHTML=cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
- const go=async()=>{const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
+ $('rc').innerHTML='<option value="">Choose a Regional Centre</option>'+cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
+ const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
   start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v3.0 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
  $('rc').onchange=go;await go()}catch(e){$('rep').textContent='Could not load file: '+e.message}})();
 </script></body></html>

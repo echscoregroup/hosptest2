@@ -19,7 +19,7 @@ li{margin:8px 0}.cb{font-size:13px;padding:4px 7px}.cb.on{background:#e8b93c}a{c
 <p id="rep" style="background:#e8b93c;margin:0;padding:5px;font-size:13px"></p>
 <div id="cp"></div><div id="map" style="display:none"></div>
 <div style="padding:10px"><b id="nh"></b><ol id="list"></ol><div id="pager2"></div></div>
-<p style="padding:0 10px;color:#666"><small id="ver"></small></p>
+<p style="padding:0 10px;color:#666"><small id="ver">Page v4.0</small></p>
 <script>
 const C={MS:['Multi / Super speciality','#0b1f4b'],EY:['Eye','#0a6b4c'],DN:['Dental','#6b3fa0'],LB:['Lab / diagnostic','#9a4d00'],AY:['AYUSH','#47700c']};
 //P-START
@@ -154,7 +154,7 @@ if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.dis
  if(!x||!a){$('rep').textContent='Please choose all files together.';return}start(await x.arrayBuffer(),y?await y.arrayBuffer():null,await a.arrayBuffer())}}
 else(async()=>{try{const cs=rowsOf(await get('centres.csv')).slice(1).filter(r=>r[0]);
  $('rc').innerHTML='<option value="">Choose a Regional Centre</option>'+cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
- const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
+ const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='Page v4.0';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
   start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v4.0 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
  $('rc').onchange=go;await go()}catch(e){$('rep').textContent='Could not load file: '+e.message}})();
 </script></body></html>

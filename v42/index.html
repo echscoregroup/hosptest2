@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ECHS Empanelled Hospitals and Polyclinics</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -10,7 +10,7 @@ button,select{font-size:14px;padding:5px;margin:2px 1px;border:2px solid #e8b93c
 @media(max-width:700px){#cp,#map{height:55vh;min-height:320px}}
 .box{position:absolute;box-sizing:border-box;border-radius:5px;color:#fff;font-size:10px;line-height:12px;text-align:center;padding:2px;border:1px solid #e8b93c;overflow:hidden;white-space:nowrap}
 .d{background:none;border:0}.tip{position:absolute;background:#fff;border:2px solid #0b1f4b;border-radius:5px;padding:3px 6px;font-size:12px;font-weight:bold;z-index:5}
-button:disabled{background:#d9d9d9;color:#888;border-color:#bbb;cursor:not-allowed}li{margin:8px 0;cursor:pointer}li.sel{background:#fff3c4;border-left:5px solid #d00;padding-left:6px}.box.sel{outline:3px solid #d00;z-index:20}.cb{font-size:13px;padding:4px 7px}.cb.on{background:#e8b93c}a{color:#0b1f4b;font-weight:bold}
+button:disabled{background:#d9d9d9;color:#888;border-color:#bbb;cursor:not-allowed}li{margin:8px 0;cursor:pointer}li.sel{background:#fff3c4;border-left:5px solid #d00;padding-left:6px}.lk{color:#0b5ed7;text-decoration:underline;font-size:13px}.box{cursor:pointer}.box.sel{outline:4px solid #d00;z-index:30;box-shadow:0 0 12px #d00}.cb{font-size:13px;padding:4px 7px}.cb.on{background:#e8b93c}a{color:#0b1f4b;font-weight:bold}
 </style></head><body>
 <header><h1>Ex-Servicemen Contributory Health Scheme (ECHS)</h1><small id="ttl">Empanelled hospitals and polyclinics</small> &middot; <small><b>Positions approximate. Confirm the address before you travel.</b></small>
 <span id="pick" style="display:none"> Choose rc Excel, pc Excel AND areas csv together (hold Ctrl): <input type="file" id="f" multiple></span><br>
@@ -20,7 +20,7 @@ button:disabled{background:#d9d9d9;color:#888;border-color:#bbb;cursor:not-allow
 <p id="rep" style="background:#e8b93c;margin:0;padding:5px;font-size:13px"></p>
 <div id="cp"></div><div id="map" style="display:none"></div>
 <div style="padding:10px"><b id="nh"></b><ol id="list"></ol><div id="pager2"></div></div>
-<p style="padding:0 10px;color:#666"><small id="ver">Page v4.1</small></p>
+<p style="padding:0 10px;color:#666"><small id="ver">Page v4.2</small></p>
 <script>
 const C={MS:['Multi / Super speciality','#0b1f4b'],EY:['Eye','#0a6b4c'],DN:['Dental','#6b3fa0'],LB:['Lab / diagnostic','#9a4d00'],AY:['AYUSH','#47700c']};
 //P-START
@@ -71,9 +71,9 @@ const dir=h=>['N','NE','E','SE','S','SW','W','NW'][(Math.round(ang(h)/(Math.PI/4
 const dtxt=h=>!h.lat?'<b>Position not yet available</b>':km(h)<0.5?'in the town':'about '+km(h).toFixed(1)+' km '+dir(h);
 const NB=()=>innerWidth>900?40:20;
 const size=h=>({w:Math.max(66,h.n.length*6+10),ht:30});
-const tel=m=>`<a href="tel:${esc(m)}">${esc(m)}</a>`;
-const hosp=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b> (${C[h.c][0]})<br>${esc(h.a)}, ${esc(h.place)}<br>${h.ct.map(x=>x.includes('@')?esc(x):tel(x)).join(', ')}<br>${dtxt(h)}</li>`;
-const pcl=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b>${h.grp?' <small>('+esc(h.grp)+')</small>':''}<br>${esc(h.a)}<br>OIC: ${esc(h.oic)}<br>Mobile: ${h.mob.map(tel).join(', ')||'not listed'}${h.mail?'<br>'+esc(h.mail):''}<br>${dtxt(h)}</li>`;
+const tel=m=>esc(m);
+const hosp=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b> (${C[h.c][0]})<br>${esc(h.a)}, ${esc(h.place)}<br>${h.ct.map(x=>x.includes('@')?esc(x):tel(x)).join(', ')}<br>${dtxt(h)}${h.lat?'<br><span class="lk">&#9654; Show on map</span>':''}</li>`;
+const pcl=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b>${h.grp?' <small>('+esc(h.grp)+')</small>':''}<br>${esc(h.a)}<br>OIC: ${esc(h.oic)}<br>Mobile: ${h.mob.map(tel).join(', ')||'not listed'}${h.mail?'<br>'+esc(h.mail):''}<br>${dtxt(h)}${h.lat?'<br><span class="lk">&#9654; Show on map</span>':''}</li>`;
 const info=h=>`<b>${esc(h.full)}</b><br>${dtxt(h)}`;
 const pts=(a,p)=>a.filter(h=>(h.place||h.town)==p&&h.lat);
 function townCentre(t){let a=pts(H,t);if(!a.length)a=pts(P,t);if(!a.length)return L.latLng(DEF);return L.latLng(a.reduce((s,h)=>s+h.lat,0)/a.length,a.reduce((s,h)=>s+h.lon,0)/a.length)}
@@ -158,7 +158,7 @@ if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.dis
  if(!x||!a){$('rep').textContent='Please choose all files together.';return}start(await x.arrayBuffer(),y?await y.arrayBuffer():null,await a.arrayBuffer())}}
 else(async()=>{try{const cs=rowsOf(await get('centres.csv')).slice(1).filter(r=>r[0]);
  $('rc').innerHTML='<option value="">Choose a Regional Centre</option>'+cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
- const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='Page v4.1';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
-  start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v4.1 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
+ const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='Page v4.2';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
+  start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v4.2 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
  $('rc').onchange=go;await go()}catch(e){$('rep').textContent='Could not load file: '+e.message}})();
 </script></body></html>

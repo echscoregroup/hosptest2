@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECHS Empanelled Hospitals and Polyclinics</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+body{margin:0;font-family:Arial,sans-serif;color:#0b1f4b}
+header{background:#0b1f4b;color:#fff;padding:6px 8px}h1{margin:0;font-size:16px;color:#e8b93c}small{font-size:12px}label{font-size:13px}
+button,select{font-size:14px;padding:5px;margin:2px 1px;border:2px solid #e8b93c;border-radius:6px;background:#fff;color:#0b1f4b}
+#cp,#map{height:60vh;min-height:380px}#cp{position:relative;background:#f7f5ee;overflow:hidden}#cp svg{position:absolute;left:0;top:0}
+@media(max-width:700px){#cp,#map{height:55vh;min-height:320px}}
+.box{position:absolute;box-sizing:border-box;border-radius:5px;color:#fff;font-size:10px;line-height:12px;text-align:center;padding:2px;border:1px solid #e8b93c;overflow:hidden;white-space:nowrap}
+.d{background:none;border:0}.tip{position:absolute;background:#fff;border:2px solid #0b1f4b;border-radius:5px;padding:3px 6px;font-size:12px;font-weight:bold;z-index:5}
+button:disabled{background:#d9d9d9;color:#888;border-color:#bbb;cursor:not-allowed}li{margin:8px 0;cursor:pointer}li.sel{background:#fff3c4;border-left:5px solid #d00;padding-left:6px}.lk{color:#0b5ed7;text-decoration:underline;font-size:13px}.box{cursor:pointer}.box.sel{outline:4px solid #d00;z-index:30;box-shadow:0 0 12px #d00}.cb{font-size:13px;padding:4px 7px}.cb.on{background:#e8b93c}a{color:#0b1f4b;font-weight:bold}
+</style></head><body>
+<header><h1>Ex-Servicemen Contributory Health Scheme (ECHS)</h1><small id="ttl">Empanelled hospitals and polyclinics</small> &middot; <small><b>Positions approximate. Confirm the address before you travel.</b></small>
+<span id="pick" style="display:none"> Choose rc Excel, pc Excel AND areas csv together (hold Ctrl): <input type="file" id="f" multiple></span><br>
+<label>Regional Centre: <select id="rc"></select></label> <button id="mh">Hospitals</button><button id="mp">Polyclinics</button> <label>Town: <select id="pl"></select></label><select id="cat" style="display:none"></select><button id="loc">Display with respect to my location</button><button id="back" style="display:none">Back to town centre</button>
+<div id="cats" style="margin-top:3px;font-size:13px"></div>
+<div style="margin-top:3px;font-size:13px"><span id="msg"></span> <span id="pager"></span></div></header>
+<p id="rep" style="background:#e8b93c;margin:0;padding:5px;font-size:13px"></p>
+<div id="cp"></div>
+<div style="padding:10px"><b id="nh"></b><ol id="list"></ol><div id="pager2"></div></div>
+<p style="padding:0 10px;color:#666"><small id="ver">Page v4.3</small></p>
+<script>
+const C={MS:['Multi / Super speciality','#0b1f4b'],EY:['Eye','#0a6b4c'],DN:['Dental','#6b3fa0'],LB:['Lab / diagnostic','#9a4d00'],AY:['AYUSH','#47700c']};
+//P-START
+let MERGE={},EX=[];
+const clean=t=>String(t??'').replace(/\u00a0/g,' ').trim();
+function parse(rows){const out=[];let place='',h=null,on=false;
+ for(const r of rows){const [a,b,c,d,e,f]=[0,1,2,3,4,5].map(i=>clean(r[i]));
+  if(a=='Sr.No'){on=true;continue} if(!on)continue;
+  if(a&&!b&&isNaN(a)){place=MERGE[a.toUpperCase()]||a.toUpperCase();h=null;continue}
+  if(a&&b){h={place,full:b,ad:[],ct:[],to:f,fac:''};out.push(h)} if(!h)continue;
+  if(/^1\)/.test(c)){if(!/^1\)\s*NA/.test(c))h.fac=c}else if(c)h.ad.push(c.replace(/,\s*$/,''));
+  if(d)h.ct.push(d);}
+ return out}
+const cat=n=>/DENT/.test(n)?'DN':/EYE|NETH|NETRA|OPH|RETINA/.test(n)?'EY':/PATH|DIAGNOS|SCAN|THYROCARE/.test(n)?'LB':/AYUR/.test(n)?'AY':'MS';
+const norm=t=>' '+t.toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()+' ';
+const cleanCt=(a,LP)=>{const o=[];a.join(' / ').split(/[\/;,\n]+|\s{2,}/).forEach(t=>{t=t.trim();if(!t)return;if(t.includes('@')){o.push(t.replace(/\s*Copy$/i,''));return}let d=t.replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);else if(d.length==11&&d[0]=='0')d=d.slice(1);if(/^[6-9]\d{9}$/.test(d)&&!LP.some(p=>d.startsWith(p))&&!/^0\d+-/.test(t))o.push(d)});return [...new Set(o)]};
+function prepare(rows,areas){
+ MERGE={BANGALORE:'BENGALURU',KALABURGI:'KALABURAGI'};EX=areas.filter(r=>clean(r[0])=='EXCLUDE').map(r=>clean(r[1]).toUpperCase());areas.forEach(r=>{if(clean(r[0])=='MERGE')MERGE[clean(r[1]).toUpperCase()]=clean(r[2]).toUpperCase()});
+ const A=areas.slice(1).filter(r=>r[2]&&r[3]).map(r=>({p:clean(r[0]).toUpperCase(),k:clean(r[1]),lat:+r[2],lon:+r[3]}));
+ const H=parse(rows).filter(h=>!EX.includes(h.place));const LP=areas.filter(r=>clean(r[0])=='LANDLINE').map(r=>clean(r[1]));H.forEach(h=>{h.ct=cleanCt(h.ct,LP);h.fac=''});
+ H.forEach(h=>{h.a=h.ad.join(', ');h.c=cat(h.full.toUpperCase());
+  h.n=h.full.split(/\(| - /)[0].trim();if(h.n.length>30)h.n=h.n.slice(0,29)+'\u2026';
+  const t=norm(h.full+' '+h.a),m=A.find(x=>x.p==h.place&&x.k&&t.includes(norm(x.k)))||A.find(x=>x.p==h.place&&!x.k);
+  h.lat=m?m.lat:null;h.lon=m?m.lon:null;h.q=m&&m.k?1:0});
+ const centre={},cnt={};H.forEach(h=>{if(h.lat){const c=centre[h.place]||(centre[h.place]=[0,0]);c[0]+=h.lat;c[1]+=h.lon;cnt[h.place]=(cnt[h.place]||0)+1}});for(const p in centre){centre[p][0]/=cnt[p];centre[p][1]/=cnt[p]}
+ return {H,centre}}
+//P-END
+const COL=['#c0392b','#1f618d','#117a65','#7d3c98','#9c640c','#2c3e50','#ad1457','#4d7c0f','#00838f','#6d4c41','#3949ab','#d35400','#004d40','#880e4f','#556b2f','#0b1f4b','#5d6d7e'];
+const lab=t=>t.replace(/\s+/g,' ').replace(/-\s*II$/i,' 2').replace(/-\s*I$/i,' 1').toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase());
+function polys(rows,areas){const A=areas.filter(r=>clean(r[0])=='PC'),T=areas.filter(r=>clean(r[0])=='PCTOWN'),out=[];let hd=null,grp='';
+ const col=k=>hd.findIndex(x=>x.startsWith(k));
+ for(const r of rows){const f=clean(r[0]);
+  if(/^POLYCLINIC NAME/i.test(f)){hd=r.map(x=>clean(x).toUpperCase());continue}
+  if(!f)continue;
+  if(!clean(r[1])){grp=lab(f);continue}
+  if(!hd)continue;
+  const g=k=>clean(r[col(k)]),n=f,a=g('ADDRESS'),m=A.find(x=>norm(n+' '+a).includes(norm(clean(x[1])))),tm=T.find(x=>norm(n+' '+a).includes(norm(clean(x[1])))),i=out.length;
+  C['P'+i]=['Polyclinic',COL[i%COL.length]];
+  out.push({c:'P'+i,n,grp,town:tm?clean(tm[2]).toUpperCase():'OTHER',full:n+' Polyclinic',a,oic:g('OIC'),mob:g('MOBILE').split(/[,\/]/).map(clean).filter(x=>x.length>5),mail:g('OFFICIAL EMAIL').replace(/Copy$/i,'').replace(/^-$/,''),lat:m?+m[2]:null,lon:m?+m[3]:null})}
+ return out.sort((a,b)=>a.grp<b.grp?-1:a.grp>b.grp?1:0)}
+
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let selK=null,H=[],P=[],centre={},ST={},DEF=[12.976,77.603],mine=null,useLoc=false,mode='H',isMap=false,map,layer,home=null,ref='',tip=null;
+$('cat').innerHTML='<option value="">All categories</option>'+Object.entries(C).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+const rad=Math.PI/180,LL=(a,b)=>({lat:a,lng:b}),km=h=>{const R=6371,dl=(h.lat-home.lat)*rad,dn=(h.lon-home.lng)*rad,x=Math.sin(dl/2)**2+Math.cos(home.lat*rad)*Math.cos(h.lat*rad)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const ang=h=>Math.atan2((h.lon-home.lng)*Math.cos(home.lat*rad),h.lat-home.lat);
+const dir=h=>['N','NE','E','SE','S','SW','W','NW'][(Math.round(ang(h)/(Math.PI/4))+8)%8];
+const dtxt=h=>!h.lat?'<b>Position not yet available</b>':km(h)<0.5?'in the town':'about '+km(h).toFixed(1)+' km '+dir(h);
+const NB=()=>innerWidth>900?40:20;
+const size=h=>({w:Math.max(66,h.n.length*6+10),ht:30});
+const tel=m=>esc(m);
+const hosp=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b> (${C[h.c][0]})<br>${esc(h.a)}, ${esc(h.place)}<br>${h.ct.map(x=>x.includes('@')?esc(x):tel(x)).join(', ')}<br>${dtxt(h)}${h.lat?'<br><span class="lk">&#9654; Show on map</span>':''}</li>`;
+const pcl=h=>`<li data-k="${h.__k}"><b style="color:${C[h.c][1]}">${esc(h.full)}</b>${h.grp?' <small>('+esc(h.grp)+')</small>':''}<br>${esc(h.a)}<br>OIC: ${esc(h.oic)}<br>Mobile: ${h.mob.map(tel).join(', ')||'not listed'}${h.mail?'<br>'+esc(h.mail):''}<br>${dtxt(h)}${h.lat?'<br><span class="lk">&#9654; Show on map</span>':''}</li>`;
+const info=h=>`<b>${esc(h.full)}</b><br>${dtxt(h)}`;
+const pts=(a,p)=>a.filter(h=>(h.place||h.town)==p&&h.lat);
+function townCentre(t){let a=pts(H,t);if(!a.length)a=pts(P,t);if(!a.length)return LL(DEF);return LL(a.reduce((s,h)=>s+h.lat,0)/a.length,a.reduce((s,h)=>s+h.lon,0)/a.length)}
+function towns(){const t=[...new Set((mode=='H'?H:P).map(h=>h.place||h.town))].sort(),op=p=>`<option>${esc(p)}</option>`,g=[...new Set(Object.values(ST))];
+ return '<option value="">Choose a town</option>'+g.map(x=>{const l=t.filter(p=>ST[p]==x);return l.length?`<optgroup label="${esc(x)}">${l.map(op).join('')}</optgroup>`:''}).join('')+t.filter(p=>!ST[p]).map(op).join('')}
+function nudge(B,W,T){
+ for(let n=0,m=1;n<600&&m;n++){m=0;
+  for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const u=B[i],v=B[j],dx=v.x-u.x,dy=v.y-u.y,ox=(u.w+v.w)/2+3-Math.abs(dx),oy=(u.ht+v.ht)/2+3-Math.abs(dy);
+   if(ox<=0||oy<=0)continue;m=1;const k=ox<oy?'x':'y',d=(Math.min(ox,oy)+.5)*((k=='x'?dx:dy)<0?-1:1),a=u.fix?0:v.fix?1:.5;u[k]-=d*a;v[k]+=d*(1-a)}
+  if(W)B.forEach(b=>{if(!b.fix){b.x=Math.min(W-b.w/2,Math.max(b.w/2,b.x));b.y=Math.min(T-b.ht/2,Math.max(b.ht/2,b.y))}});
+ }
+}
+
+function showTip(el,text,x,y){if(tip)tip.remove();tip=document.createElement('div');tip.className='tip';tip.textContent=text;tip.style.left=Math.min(x,$('cp').clientWidth-160)+'px';tip.style.top=(y+8)+'px';$('cp').append(tip)}
+function compass(a,nb){const el=$('cp');el.innerHTML='';const W=el.clientWidth,T=el.clientHeight,cx=W/2,cy=T/2;
+ const max=Math.max(...a.map(km),0.1),R=Math.min(W,T)/2-25,tight=max<0.5,r=d=>tight?0:Math.sqrt(d/max)*R;
+ const B=a.map((h,i)=>{let px=cx+r(km(h))*Math.sin(ang(h)),py=cy-r(km(h))*Math.cos(ang(h));return{h,px,py,x:px,y:py,...size(h)}});
+ const bx=B.slice(0,nb);
+ if(tight)bx.forEach((b,i)=>{const t=i*2*Math.PI/bx.length,q=R*(bx.length>10&&i%2?.95:.6);b.x=cx+q*Math.cos(t);b.y=cy+q*Math.sin(t)*.8});
+ nudge([{x:cx,y:cy+8,w:Math.max(60,ref.length*8+12),ht:46,fix:1},...bx],W,T);
+ let s=`<svg width="${W}" height="${T}">`;
+ if(!tight)[2,5,10,20,50,100,200,400].filter(d=>d<=max*1.1).forEach(d=>s+=`<circle cx="${cx}" cy="${cy}" r="${r(d)}" fill="none" stroke="#bbb" stroke-dasharray="4"/><text x="${cx+3}" y="${cy-r(d)-2}" font-size="11" fill="#666">${d} km</text>`);
+ [['N',cx,14],['S',cx,T-5],['W',10,cy],['E',W-12,cy]].forEach(([t,x,y])=>s+=`<text x="${x}" y="${y}" text-anchor="middle" font-weight="bold" fill="#0b1f4b">${t}</text>`);
+ bx.forEach(b=>s+=`<line x1="${b.px}" y1="${b.py}" x2="${b.x}" y2="${b.y}" stroke="${C[b.h.c][1]}"/>`);
+ B.forEach((b,i)=>s+=`<circle class="dot" data-i="${i}" cx="${b.px}" cy="${b.py}" r="${i<nb?3:6}" fill="${C[b.h.c][1]}" stroke="#e8b93c"><title>${esc(b.h.n)}</title></circle>`);
+ el.innerHTML=s+`<circle cx="${cx}" cy="${cy}" r="11" fill="#d00" stroke="#e8b93c" stroke-width="3"/><text x="${cx}" y="${cy+27}" text-anchor="middle" font-weight="bold" font-size="13" fill="#b00" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(ref)}</text></svg>`;
+ bx.forEach(b=>{const d=document.createElement('div');d.className='box';d.dataset.k=b.h.__k;d.style.cssText=`left:${b.x-b.w/2}px;top:${b.y-b.ht/2}px;width:${b.w}px;height:${b.ht}px;background:${C[b.h.c][1]}`;d.innerHTML=`<b>${esc(b.h.n)}</b><br>${dtxt(b.h).replace(/^about /,'')}`;el.append(d)});
+ el.querySelectorAll('circle.dot').forEach(c=>c.onclick=e=>{const b=B[c.dataset.i];showTip(el,b.h.n+': '+dtxt(b.h).replace(/<[^>]*>/g,''),+c.getAttribute('cx'),+c.getAttribute('cy'))})}
+function hl(){document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));if(selK===null)return;document.querySelectorAll('[data-k="'+selK+'"]').forEach(e=>e.classList.add('sel'))}
+function select(k,from){selK=k;hl();if(from=='list'){const t=$('cp');t.scrollIntoView({behavior:'smooth',block:'nearest'})}else{const li=document.querySelector('#list li[data-k="'+k+'"]');if(li)li.scrollIntoView({behavior:'smooth',block:'center'})}}
+document.addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('#list li');if(li&&li.dataset.k!==undefined)return select(+li.dataset.k,'list');const bx=e.target.closest('#cp .box');if(bx&&bx.dataset.k!==undefined)select(+bx.dataset.k,'box')});
+const PS=20;let catSel=null,page=0;
+const pager=t=>t>PS?`<button data-d="-1" ${page==0?'disabled':''}>Previous ${PS}</button> <button data-d="1" ${(page+1)*PS>=t?'disabled':''}>Next ${PS}</button>`:'';
+function show(){
+ const t=$('pl').value,isP=mode=='P',noun=isP?'polyclinics':'hospitals';
+ $('mh').style.background=isP?'#fff':'#e8b93c';$('mp').style.background=isP?'#e8b93c':'#fff';
+ $('mh').style.display=H.length?'':'none';$('mp').style.display=P.length?'':'none';$('pl').disabled=!H.length;
+ $('loc').style.display=t&&!useLoc?'':'none';$('back').style.display=useLoc?'':'none';
+ $('cats').innerHTML='';$('pager').innerHTML='';$('pager2').innerHTML='';
+ if(!t){$('cp').style.display='';$('cp').innerHTML='<p style="padding:30px;font-size:18px"><b>'+(H.length?'Step 2: Choose a town to see the '+noun+'.':'Step 1: Choose a Regional Centre.')+'</b></p>';$('msg').textContent='';$('nh').textContent='';$('list').innerHTML='';return}
+ const c=townCentre(t);if(useLoc&&mine){home=mine;ref='Your location'}else{home=c;ref=t+' centre'}
+ const allT=(isP?P:H).filter(h=>(h.place||h.town)==t),cnt={};allT.forEach(h=>cnt[h.c]=(cnt[h.c]||0)+1);
+ if(!isP&&allT.length>1)$('cats').innerHTML=`<b>Choose a type to see the empanelled hospitals of ${esc(t)}:</b><br>`+[['ALL','All',allT.length],...Object.keys(C).filter(k=>cnt[k]).map(k=>[k,C[k][0],cnt[k]])].map(([k,l,n])=>`<button class="cb${catSel==k?' on':''}" data-k="${k}">${l}</button>`).join('');
+ if(!isP&&catSel===null&&allT.length>PS){$('cp').style.display='';$('cp').innerHTML='<p style="padding:30px;font-size:18px"><b>Choose a type above to see the hospitals.</b></p>';$('msg').textContent='';$('nh').textContent='';$('list').innerHTML='';return}
+ if(catSel===null)catSel='ALL';
+ const sub=allT.filter(h=>isP||catSel=='ALL'||h.c==catSel),what=(!isP&&catSel!='ALL'?C[catSel][0]+' ':'')+noun;
+ const sorted=sub.filter(h=>h.lat).sort((x,y)=>km(x)-km(y)).concat(sub.filter(h=>!h.lat)),total=sorted.length;
+ if(page*PS>=total)page=0;
+ const pg=sorted.slice(page*PS,page*PS+PS),a=pg.filter(h=>h.lat),f=page*PS+1,e=page*PS+pg.length;window.__a=a;pg.forEach((h,k)=>h.__k=k);selK=null;
+ $('msg').innerHTML=total>PS?`Showing the nearest <b>${f} to ${e}</b> of <b>${total}</b> ${esc(what)} of ${esc(t)}, measured from the red dot (<b>${esc(ref)}</b>). ${e<total?`Click <b>Next ${PS}</b> to see the next set.`:'This is the last set.'}`:`Showing all <b>${total}</b> ${esc(what)} of ${esc(t)}, measured from the red dot (<b>${esc(ref)}</b>).`;
+ $('pager').innerHTML=pager(total);$('pager2').innerHTML=pager(total);
+ $('cp').style.display='';compass(a,a.length);hl();
+ $('nh').textContent=`${f} to ${e} of ${total} ${what}, nearest first`;$('list').start=f;
+ $('list').innerHTML=pg.length?pg.map(isP?pcl:hosp).join(''):'<li>None found.</li>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d){page+=+b.dataset.d;show();scrollTo(0,0)}if(b.dataset.k){catSel=b.dataset.k;page=0;show()}});
+const rowsOf=buf=>{const wb=XLSX.read(buf,{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})};
+function start(x,y,ar,upd,def){const areas=rowsOf(ar);({H,centre}=prepare(rowsOf(x),areas));P=y?polys(rowsOf(y),areas):[];
+ ST={};areas.forEach(r=>{if(clean(r[0])=='STATE')ST[clean(r[1]).toUpperCase()]=clean(r[2])});
+ if(def&&def[0]){DEF=[+def[0],+def[1]];}else DEF=[12.976,77.603];
+ mode='H';useLoc=false;catSel=null;page=0;$('pl').innerHTML=towns();$('mp').style.display=P.length?'':'none';
+ const un=H.filter(h=>!h.lat);$('rep').textContent=`Check: ${H.length} hospitals read, ${H.length-un.length} placed, ${P.length} polyclinics, ${P.filter(h=>h.lat).length} placed. ${upd?'List updated on '+upd:'Test mode'}`;
+ if(upd&&location.pathname.includes('/hospmap'))$('rep').style.display='none';show()}
+$('pl').onchange=()=>{catSel=null;page=0;useLoc=false;show()};
+$('mh').onclick=()=>{catSel=null;page=0;mode='H';$('pl').innerHTML=towns();useLoc=false;show()};$('mp').onclick=()=>{catSel=null;page=0;mode='P';$('pl').innerHTML=towns();useLoc=false;show()};
+$('back').onclick=()=>{useLoc=false;page=0;show()};onresize=()=>H.length&&show();
+$('loc').onclick=()=>navigator.geolocation.getCurrentPosition(q=>{mine=LL(q.coords.latitude,q.coords.longitude);useLoc=true;page=0;show()},()=>$('msg').textContent='Location not allowed. The list stays measured from the town centre.');
+const get=async f=>{const r=await fetch(f+'?t='+Date.now());if(!r.ok)throw Error(f);return r.arrayBuffer()};
+if(location.protocol==='file:'){$('rc').style.display='none';$('pick').style.display='';$('f').onchange=async e=>{const F=[...e.target.files],x=F.find(f=>/^(?!pc).*\.xlsx?$/i.test(f.name)),y=F.find(f=>/^pc.*\.xlsx?$/i.test(f.name)),a=F.find(f=>/\.csv$/i.test(f.name));
+ if(!x||!a){$('rep').textContent='Please choose all files together.';return}start(await x.arrayBuffer(),y?await y.arrayBuffer():null,await a.arrayBuffer())}}
+else(async()=>{try{const cs=rowsOf(await get('centres.csv')).slice(1).filter(r=>r[0]);
+ $('rc').innerHTML='<option value="">Choose a Regional Centre</option>'+cs.map((c,i)=>`<option value="${i}">${esc(c[1])}</option>`).join('');
+ const go=async()=>{if($('rc').value===''){H=[];P=[];mode='H';useLoc=false;mine=null;$('pl').innerHTML='<option value="">Choose a town</option>';$('ttl').textContent='Empanelled hospitals and polyclinics';$('rep').textContent='';$('ver').textContent='Page v4.3';show();return}const c=cs[$('rc').value];$('ttl').textContent='Regional Centre '+c[1];mine=null;
+  start(await get(c[2]),c[5]?await get(c[5]):null,await get(c[3]),c[4],[c[6],c[7],c[8]]);$('ver').textContent='Page v4.3 | Hospitals: '+c[2]+(c[5]?' | Polyclinics: '+c[5]:'')+' | Updated '+c[4]};
+ $('rc').onchange=go;await go()}catch(e){$('rep').textContent='Could not load file: '+e.message}})();
+</script></body></html>

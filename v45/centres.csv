@@ -1,0 +1,3 @@
+code,name,file,areas,updated,pcfile,lat,lon,ref
+blr,Bangalore,rc_blr_v1.0.xlsx,areas_blr.csv,13-12-2026,pc_blr_v1.0.xlsx,12.976,77.603,MG Road
+del,Delhi,rc_del_v1.0.xlsx,areas_del.csv,15-12-2026,pc_del_v1.0.xlsx,28.632,77.220,Connaught Place

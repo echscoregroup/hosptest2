@@ -1,0 +1,6 @@
+code,name,file,areas,updated,pcfile,lat,lon,ref
+ahm,Ahmedabad,rc_ahm_v1.0.xlsx,areas_ahm.csv,23-12-2026,pc_ahm_v1.0.xlsx,23.026,72.601,Ahmedabad Railway Station
+blr,Bangalore,rc_blr_v1.0.xlsx,areas_blr.csv,13-12-2026,pc_blr_v1.0.xlsx,12.976,77.603,MG Road
+che,Chennai,rc_che_v1.0.xlsx,areas_che.csv,20-12-2026,pc_che_v1.0.xlsx,13.083,80.271,Chennai Central
+del,Delhi,rc_del_v1.0.xlsx,areas_del.csv,15-12-2026,pc_del_v1.1.xlsx,28.632,77.220,Connaught Place
+mum,Mumbai,rc_mum_v1.0.xlsx,areas_mum.csv,20-12-2026,pc_mum_v1.0.xlsx,18.940,72.836,Chhatrapati Shivaji Terminus
